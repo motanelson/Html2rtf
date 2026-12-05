@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTML to RTF Converter — IDE</title>
+  <style>
+    :root {
+      --bg-main: #ffffff;
+      --bg-panel: #f8f9fa;
+      --bg-gutter: #ffffff;
+      --bg-hover: #f1f3f5;
+      --border: #e1e4e8;
+      --border-focus: #0969da;
+      --text-primary: #1f2328;
+      --text-secondary: #656d76;
+      --text-gutter: #8c959f;
+      --accent: #0969da;
+      --accent-hover: #0550ae;
+      --badge-bg: #eef2f6;
+      --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      font-size: 13px;
+    }
+
+    .ide-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: var(--bg-main);
+    }
+
+    /* Top IDE Title / Toolbar */
+    .ide-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 48px;
+      padding: 0 16px;
+      background: var(--bg-main);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+
+    .brand-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 12px;
+    }
+
+    .btn-secondary {
+      background: var(--bg-main);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-hover);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      border: 1px solid var(--accent);
+      font-weight: 600;
+      padding: 0 16px;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    /* Main Split Workbench */
+    .ide-workbench {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      flex: 1;
+      min-height: 0;
+      background: var(--bg-main);
+    }
+
+    .editor-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--bg-main);
+    }
+
+    .editor-pane:first-child {
+      border-right: 1px solid var(--border);
+    }
+
+    /* File Tab Header */
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 36px;
+      padding: 0 12px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .pane-tab {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 100%;
+      padding: 0 10px;
+      background: var(--bg-main);
+      border-right: 1px solid var(--border);
+      border-left: 1px solid var(--border);
+      border-top: 2px solid var(--accent);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-primary);
+      margin-left: -12px;
+    }
+
+    .pane-pane-right .pane-tab {
+      border-top-color: #1a7f37;
+    }
+
+    .lang-badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--badge-bg);
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    .pane-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-mini {
+      height: 24px;
+      padding: 0 8px;
+      font-size: 11px;
+      background: var(--bg-main);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+
+    .btn-mini:hover {
+      color: var(--text-primary);
+      background: var(--bg-hover);
+    }
+
+    /* Code Editor Area with Line Numbers */
+    .code-area {
+      position: relative;
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      background: var(--bg-main);
+    }
+
+    .gutter {
+      width: 48px;
+      padding: 12px 8px 12px 0;
+      background: var(--bg-gutter);
+      border-right: 1px solid var(--border);
+      color: var(--text-gutter);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.55;
+      text-align: right;
+      user-select: none;
+      overflow: hidden;
+      flex-shrink: 0;
+      white-space: pre;
+    }
+
+    textarea.code-input {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 12px 14px;
+      border: none;
+      outline: none;
+      resize: none;
+      background: var(--bg-main);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.55;
+      tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+    }
+
+    textarea.code-input:focus {
+      box-shadow: inset 0 0 0 1px var(--border-focus);
+    }
+
+    /* Bottom IDE Status Bar */
+    .ide-statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 26px;
+      padding: 0 14px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #1a7f37;
+      margin-right: 5px;
+    }
+
+    @media (max-width: 820px) {
+      .ide-workbench {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 1fr;
+      }
+      .editor-pane:first-child {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ide-shell">
+    <!-- Top Toolbar -->
+    <header class="ide-toolbar">
+      <div class="brand">
+        <span class="brand-icon">&lt;/&gt;</span>
+        <span>HTML &rarr; RTF Converter</span>
+      </div>
+
+      <div class="toolbar-actions">
+        <button type="button" class="btn-secondary" id="loadSampleBtn">Load Sample</button>
+        <button type="button" class="btn-secondary" id="clearBtn">Clear</button>
+        <button type="button" class="btn-primary" id="convertBtn" title="Convert HTML to RTF (Ctrl+Enter)">
+          &#9654; Convert to RTF
+        </button>
+      </div>
+    </header>
+
+    <!-- Dual-Pane IDE Workbench -->
+    <main class="ide-workbench">
+      <!-- Input Pane -->
+      <section class="editor-pane">
+        <div class="pane-header">
+          <div class="pane-tab">
+            <span>input.html</span>
+            <span class="lang-badge">HTML</span>
+          </div>
+          <div class="pane-tools">
+            <span id="htmlStats" style="font-size:11px;color:var(--text-secondary);">0 chars</span>
+          </div>
+        </div>
+        <div class="code-area">
+          <div class="gutter" id="htmlGutter">1</div>
+          <textarea
+            id="htmlInput"
+            class="code-input"
+            spellcheck="false"
+            placeholder="Paste or type your HTML here..."
+          ></textarea>
+        </div>
+      </section>
+
+      <!-- Output Pane -->
+      <section class="editor-pane pane-pane-right">
+        <div class="pane-header">
+          <div class="pane-tab">
+            <span>output.rtf</span>
+            <span class="lang-badge">RTF</span>
+          </div>
+          <div class="pane-tools">
+            <button type="button" class="btn-mini" id="copyRtfBtn">Copy RTF</button>
+            <button type="button" class="btn-mini" id="downloadRtfBtn">Download .rtf</button>
+          </div>
+        </div>
+        <div class="code-area">
+          <div class="gutter" id="rtfGutter">1</div>
+          <textarea
+            id="rtfOutput"
+            class="code-input"
+            spellcheck="false"
+            readonly
+            placeholder="Converted RTF code will appear here..."
+          ></textarea>
+        </div>
+      </section>
+    </main>
+
+    <!-- Status Bar -->
+    <footer class="ide-statusbar">
+      <div class="status-group">
+        <span><span class="status-dot"></span><span id="statusMessage">Ready</span></span>
+        <span>Shortcut: Ctrl+Enter / Cmd+Enter to convert</span>
+      </div>
+      <div class="status-group">
+        <span id="rtfStats">0 chars</span>
+        <span>UTF-8 &rarr; RTF 1.x (ANSI + Unicode)</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const htmlInput = document.getElementById("htmlInput");
+      const rtfOutput = document.getElementById("rtfOutput");
+      const htmlGutter = document.getElementById("htmlGutter");
+      const rtfGutter = document.getElementById("rtfGutter");
+      const convertBtn = document.getElementById("convertBtn");
+      const clearBtn = document.getElementById("clearBtn");
+      const loadSampleBtn = document.getElementById("loadSampleBtn");
+      const copyRtfBtn = document.getElementById("copyRtfBtn");
+      const downloadRtfBtn = document.getElementById("downloadRtfBtn");
+      const statusMessage = document.getElementById("statusMessage");
+      const htmlStats = document.getElementById("htmlStats");
+      const rtfStats = document.getElementById("rtfStats");
+
+      const SAMPLE_HTML = `<h1>Project Specification</h1>
+<p>This document demonstrates <strong>bold</strong>, <em>italic</em>, <u>underlined</u>, and <s>strikethrough</s> formatting, plus <code>inline code</code>.</p>
+
+<h2>Color &amp; Alignment</h2>
+<p style="text-align: center; color: #0969da;">Centered blue text with <span style="background-color: #fff8c5; color: #1f2328;">highlighted text</span>.</p>
+
+<h2>Lists &amp; Quotes</h2>
+<ul>
+  <li>First bullet item with <a href="https://example.com">a hyperlink</a></li>
+  <li>Second item with H<sub>2</sub>O and E = mc<sup>2</sup></li>
+</ul>
+
+<ol>
+  <li>Ordered step one</li>
+  <li>Ordered step two</li>
+</ol>
+
+<blockquote>
+  "Simplicity is prerequisite for reliability." — Edsger W. Dijkstra
+</blockquote>
+
+<pre>function greet(name) {
+  return "Hello, " + name + "!";
+}</pre>`;
+
+      // Sync line numbers & scroll position
+      function updateGutter(textarea, gutter, statsEl) {
+        const lines = textarea.value.split("\n").length;
+        let numbers = "";
+        for (let i = 1; i <= lines; i++) {
+          numbers += i + (i < lines ? "\n" : "");
+        }
+        gutter.textContent = numbers || "1";
+        gutter.scrollTop = textarea.scrollTop;
+        if (statsEl) {
+          statsEl.textContent = `${textarea.value.length} chars · ${lines} lines`;
+        }
+      }
+
+      htmlInput.addEventListener("input", () => updateGutter(htmlInput, htmlGutter, htmlStats));
+      htmlInput.addEventListener("scroll", () => { htmlGutter.scrollTop = htmlInput.scrollTop; });
+      rtfOutput.addEventListener("scroll", () => { rtfGutter.scrollTop = rtfOutput.scrollTop; });
+
+      // ---------- HTML to RTF Converter Engine ----------
+
+      function parseCssColor(colorStr) {
+        if (!colorStr) return null;
+        const c = document.createElement("span");
+        c.style.color = colorStr.trim();
+        document.body.appendChild(c);
+        const computed = getComputedStyle(c).color;
+        document.body.removeChild(c);
+        const m = computed.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+        if (!m) return null;
+        return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]) };
+      }
+
+      function parseFontSizeHalfPoints(sizeStr) {
+        if (!sizeStr) return null;
+        const s = sizeStr.trim().toLowerCase();
+        const num = parseFloat(s);
+        if (Number.isNaN(num)) return null;
+        if (s.endsWith("pt")) return Math.round(num * 2);
+        if (s.endsWith("px")) return Math.round(num * 0.75 * 2);
+        if (s.endsWith("em") || s.endsWith("rem")) return Math.round(num * 12 * 2);
+        return Math.round(num * 2);
+      }
+
+      function escapeRtfText(str) {
+        let out = "";
+        for (let i = 0; i < str.length; i++) {
+          const code = str.charCodeAt(i);
+          if (code === 92) {         // '\'
+            out += "\\\\";
+          } else if (code === 123) { // '{'
+            out += "\\{";
+          } else if (code === 125) { // '}'
+            out += "\\}";
+          } else if (code === 9) {   // '\t'
+            out += "\\tab ";
+          } else if (code >= 32 && code <= 126) {
+            out += str[i];
+          } else if (code > 126) {
+            // RTF \uN? uses signed 16-bit integer
+            const signed = code > 32767 ? code - 65536 : code;
+            out += `\\u${signed}?`;
+          }
+        }
+        return out;
+      }
+
+      function convertHtmlToRtf(html) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, "text/html");
+
+        // Font table registry (index 0 = Arial, index 1 = Courier New)
+        const fonts = [
+          { name: "Arial", family: "fswiss" },
+          { name: "Courier New", family: "fmodern" }
+        ];
+        const fontMap = new Map([
+          ["arial", 0],
+          ["courier new", 1]
+        ]);
+
+        function getFontIndex(fontFamilyStr) {
+          if (!fontFamilyStr) return null;
+          const primary = fontFamilyStr.split(",")[0].replace(/['"]/g, "").trim();
+          if (!primary) return null;
+          const key = primary.toLowerCase();
+          if (fontMap.has(key)) return fontMap.get(key);
+          const idx = fonts.length;
+          fonts.push({ name: primary, family: "fnil" });
+          fontMap.set(key, idx);
+          return idx;
+        }
+
+        // Color table registry (index 0 in RTF is empty ";", first real color is index 1)
+        const colors = [];
+        const colorMap = new Map();
+
+        function getColorIndex(cssColor) {
+          const rgb = parseCssColor(cssColor);
+          if (!rgb) return null;
+          const key = `${rgb.r},${rgb.g},${rgb.b}`;
+          if (colorMap.has(key)) return colorMap.get(key);
+          const idx = colors.length + 1;
+          colors.push(rgb);
+          colorMap.set(key, idx);
+          return idx;
+        }
+
+        // Pre-register hyperlink blue
+        const linkBlueIdx = getColorIndex("#0969da");
+
+        const DEFAULT_STYLE = {
+          bold: false,
+          italic: false,
+          underline: false,
+          strike: false,
+          sup: false,
+          sub: false,
+          fontIndex: 0,
+          fontSize: 22, // 11pt (half-points)
+          colorIdx: null,
+          bgIdx: null,
+          pre: false
+        };
+
+        const HEADING_SIZES = {
+          H1: 40, // 20pt
+          H2: 32, // 16pt
+          H3: 28, // 14pt
+          H4: 24, // 12pt
+          H5: 22, // 11pt
+          H6: 20  // 10pt
+        };
+
+        function styleDiffPrefix(prev, next) {
+          let ctrl = "";
+          if (next.bold !== prev.bold) ctrl += next.bold ? "\\b" : "\\b0";
+          if (next.italic !== prev.italic) ctrl += next.italic ? "\\i" : "\\i0";
+          if (next.underline !== prev.underline) ctrl += next.underline ? "\\ul" : "\\ulnone";
+          if (next.strike !== prev.strike) ctrl += next.strike ? "\\strike" : "\\strike0";
+          if (next.sup && !prev.sup) ctrl += "\\super";
+          else if (next.sub && !prev.sub) ctrl += "\\sub";
+          else if ((prev.sup || prev.sub) && !next.sup && !next.sub) ctrl += "\\nosupersub";
+          if (next.fontIndex !== prev.fontIndex) ctrl += `\\f${next.fontIndex}`;
+          if (next.fontSize !== prev.fontSize) ctrl += `\\fs${next.fontSize}`;
+          if (next.colorIdx !== prev.colorIdx) ctrl += `\\cf${next.colorIdx || 0}`;
+          if (next.bgIdx !== prev.bgIdx) ctrl += `\\highlight${next.bgIdx || 0}`;
+          return ctrl ? ctrl + " " : "";
+        }
+
+        function alignCode(el) {
+          const align = (el.style?.textAlign || el.getAttribute("align") || "").toLowerCase();
+          if (align === "center") return "\\qc";
+          if (align === "right") return "\\qr";
+          if (align === "justify") return "\\qj";
+          if (align === "left") return "\\ql";
+          return "";
+        }
+
+        function renderInlineChildren(node, style) {
+          let out = "";
+          for (const child of node.childNodes) {
+            out += renderNode(child, style);
+          }
+          return out;
+        }
+
+        function renderTable(tableEl, style) {
+          const rows = Array.from(tableEl.querySelectorAll("tr"));
+          if (!rows.length) return "";
+          let out = "";
+          for (const row of rows) {
+            const cells = Array.from(row.children).filter(
+              (c) => c.tagName === "TD" || c.tagName === "TH"
+            );
+            if (!cells.length) continue;
+            const colWidth = Math.max(1500, Math.floor(9000 / cells.length));
+            out += "\\trowd\\trgaph108\\trleft-108";
+            for (let i = 0; i < cells.length; i++) {
+              out += `\\cellx${(i + 1) * colWidth}`;
+            }
+            out += "\n";
+            for (const cell of cells) {
+              const isHeader = cell.tagName === "TH";
+              const cellStyle = { ...style, bold: isHeader ? true : style.bold };
+              const prefix = isHeader ? "\\b " : "";
+              out += `\\pard\\intbl ${prefix}${renderInlineChildren(cell, cellStyle)}${isHeader && !style.bold ? "\\b0 " : ""}\\cell\n`;
+            }
+            out += "\\row\n";
+          }
+          out += "\\pard \n";
+          return out;
+        }
+
+        function renderList(listEl, style, ordered, depth) {
+          let out = "";
+          const indent = (depth + 1) * 360;
+          let counter = Number(listEl.getAttribute("start")) || 1;
+          for (const child of listEl.children) {
+            if (child.tagName === "LI") {
+              const bullet = ordered ? `${counter++}.\\tab ` : "\\u8226?\\tab ";
+              out += `\\pard\\li${indent}\\fi-240\\sa80 ${bullet}`;
+              // Render inline parts and any nested lists inside <li>
+              for (const liChild of child.childNodes) {
+                if (liChild.nodeType === Node.ELEMENT_NODE && (liChild.tagName === "UL" || liChild.tagName === "OL")) {
+                  out += "\\par\n" + renderList(liChild, style, liChild.tagName === "OL", depth + 1);
+                } else {
+                  out += renderNode(liChild, style);
+                }
+              }
+              if (!out.endsWith("\n")) out += "\\par\n";
+            } else if (child.tagName === "UL" || child.tagName === "OL") {
+              out += renderList(child, style, child.tagName === "OL", depth + 1);
+            }
+          }
+          out += "\\pard \n";
+          return out;
+        }
+
+        function renderNode(node, parentStyle) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            let txt = node.nodeValue || "";
+            if (!parentStyle.pre) {
+              txt = txt.replace(/\s+/g, " ");
+              if (!txt.trim() && txt !== " ") return "";
+            } else {
+              return escapeRtfText(txt).replace(/\r?\n/g, "\\line\n");
+            }
+            return escapeRtfText(txt);
+          }
+
+          if (node.nodeType !== Node.ELEMENT_NODE) return "";
+
+          const tag = node.tagName;
+          if (tag === "SCRIPT" || tag === "STYLE" || tag === "NOSCRIPT") return "";
+
+          // Compute new style from tag + inline CSS
+          const next = { ...parentStyle };
+          if (tag === "B" || tag === "STRONG") next.bold = true;
+          if (tag === "I" || tag === "EM") next.italic = true;
+          if (tag === "U" || tag === "INS") next.underline = true;
+          if (tag === "S" || tag === "STRIKE" || tag === "DEL") next.strike = true;
+          if (tag === "SUP") { next.sup = true; next.sub = false; }
+          if (tag === "SUB") { next.sub = true; next.sup = false; }
+          if (tag === "CODE" || tag === "KBD" || tag === "SAMP" || tag === "TT") {
+            next.fontIndex = 1;
+          }
+          if (tag === "MARK") {
+            next.bgIdx = getColorIndex("#fff8c5");
+          }
+
+          if (tag === "FONT") {
+            const c = node.getAttribute("color");
+            if (c) next.colorIdx = getColorIndex(c) ?? next.colorIdx;
+            const face = node.getAttribute("face");
+            if (face) next.fontIndex = getFontIndex(face) ?? next.fontIndex;
+          }
+
+          // Inline style overrides
+          const st = node.style;
+          if (st) {
+            if (st.fontWeight === "bold" || Number(st.fontWeight) >= 600) next.bold = true;
+            else if (st.fontWeight === "normal") next.bold = false;
+            if (st.fontStyle === "italic") next.italic = true;
+            else if (st.fontStyle === "normal") next.italic = false;
+            if (st.textDecorationLine?.includes("underline") || st.textDecoration?.includes("underline")) next.underline = true;
+            if (st.textDecorationLine?.includes("line-through") || st.textDecoration?.includes("line-through")) next.strike = true;
+            if (st.color) next.colorIdx = getColorIndex(st.color) ?? next.colorIdx;
+            if (st.backgroundColor) next.bgIdx = getColorIndex(st.backgroundColor) ?? next.bgIdx;
+            if (st.fontSize) next.fontSize = parseFontSizeHalfPoints(st.fontSize) ?? next.fontSize;
+            if (st.fontFamily) next.fontIndex = getFontIndex(st.fontFamily) ?? next.fontIndex;
+          }
+
+          // Specific elements
+          if (tag === "BR") return "\\line\n";
+
+          if (tag === "HR") {
+            return "\\pard\\brdrb\\brdrs\\brdrw10\\brsp20 \\par\n\\pard \n";
+          }
+
+          if (HEADING_SIZES[tag]) {
+            next.bold = true;
+            next.fontSize = HEADING_SIZES[tag];
+            const align = alignCode(node);
+            const inner = renderInlineChildren(node, next);
+            return `\\pard${align}\\sb200\\sa100 {${styleDiffPrefix(parentStyle, next)}${inner}}\\par\n\\pard \n`;
+          }
+
+          if (tag === "P" || tag === "DIV") {
+            const align = alignCode(node);
+            const diff = styleDiffPrefix(parentStyle, next);
+            const inner = renderInlineChildren(node, next).trim();
+            if (!inner) return "";
+            const spacing = tag === "P" ? "\\sa140" : "";
+            return `\\pard${align}${spacing} ${diff ? "{" + diff + inner + "}" : inner}\\par\n`;
+          }
+
+          if (tag === "BLOCKQUOTE") {
+            const inner = renderInlineChildren(node, { ...next, italic: true });
+            return `\\pard\\li540\\ri360\\sb120\\sa120 {\\i ${inner}}\\par\n\\pard \n`;
+          }
+
+          if (tag === "PRE") {
+            const preStyle = { ...next, pre: true, fontIndex: 1, fontSize: 20 };
+            const inner = renderInlineChildren(node, preStyle);
+            return `\\pard\\li240\\sb120\\sa120 {\\f1\\fs20 ${inner}}\\par\n\\pard \n`;
+          }
+
+          if (tag === "UL") return renderList(node, next, false, 0);
+          if (tag === "OL") return renderList(node, next, true, 0);
+          if (tag === "TABLE") return renderTable(node, next);
+
+          if (tag === "A") {
+            const href = node.getAttribute("href");
+            const linkStyle = { ...next, underline: true, colorIdx: linkBlueIdx };
+            const inner = renderInlineChildren(node, linkStyle);
+            if (href) {
+              const safeUrl = escapeRtfText(href);
+              return `{\\field{\\*\\fldinst{HYPERLINK "${safeUrl}"}}{\\fldrslt {\\ul\\cf${linkBlueIdx} ${inner}}}}`;
+            }
+            return inner;
+          }
+
+          // Generic inline element (span, strong, em, code, etc.)
+          const openDiff = styleDiffPrefix(parentStyle, next);
+          const content = renderInlineChildren(node, next);
+          if (!openDiff) return content;
+          return `{${openDiff}${content}}`;
+        }
+
+        // Render body
+        let bodyRtf = "";
+        for (const child of doc.body.childNodes) {
+          const chunk = renderNode(child, DEFAULT_STYLE);
+          bodyRtf += chunk;
+        }
+
+        // Trim trailing whitespace/newlines cleanly
+        bodyRtf = bodyRtf.trim();
+
+        // Build RTF tables
+        const fontTbl = fonts
+          .map((f, idx) => `{\\f${idx}\\${f.family}\\fcharset0 ${escapeRtfText(f.name)};}`)
+          .join("");
+
+        const colorTbl = colors.length
+          ? `{\\colortbl ;${colors.map((c) => `\\red${c.r}\\green${c.g}\\blue${c.b};`).join("")}}`
+          : "";
+
+        return `{\\rtf1\\ansi\\ansicpg1252\\deff0\\nouicompat\n{\\fonttbl${fontTbl}}\n${colorTbl ? colorTbl + "\n" : ""}\\viewkind4\\uc1\n\\pard\\f0\\fs22\n${bodyRtf}\n}`;
+      }
+
+      // ---------- Actions ----------
+
+      function runConversion() {
+        const raw = htmlInput.value;
+        if (!raw.trim()) {
+          rtfOutput.value = "";
+          updateGutter(rtfOutput, rtfGutter, rtfStats);
+          statusMessage.textContent = "Input is empty";
+          return;
+        }
+        try {
+          const rtf = convertHtmlToRtf(raw);
+          rtfOutput.value = rtf;
+          updateGutter(rtfOutput, rtfGutter, rtfStats);
+          statusMessage.textContent = "Converted HTML to RTF successfully";
+        } catch (err) {
+          statusMessage.textContent = "Conversion error: " + err.message;
+        }
+      }
+
+      convertBtn.addEventListener("click", runConversion);
+
+      htmlInput.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          e.preventDefault();
+          runConversion();
+        }
+      });
+
+      clearBtn.addEventListener("click", () => {
+        htmlInput.value = "";
+        rtfOutput.value = "";
+        updateGutter(htmlInput, htmlGutter, htmlStats);
+        updateGutter(rtfOutput, rtfGutter, rtfStats);
+        statusMessage.textContent = "Cleared editors";
+        htmlInput.focus();
+      });
+
+      loadSampleBtn.addEventListener("click", () => {
+        htmlInput.value = SAMPLE_HTML;
+        updateGutter(htmlInput, htmlGutter, htmlStats);
+        runConversion();
+      });
+
+      copyRtfBtn.addEventListener("click", async () => {
+        if (!rtfOutput.value) return;
+        try {
+          await navigator.clipboard.writeText(rtfOutput.value);
+          statusMessage.textContent = "RTF copied to clipboard";
+        } catch {
+          rtfOutput.select();
+          document.execCommand("copy");
+          statusMessage.textContent = "RTF copied to clipboard";
+        }
+      });
+
+      downloadRtfBtn.addEventListener("click", () => {
+        if (!rtfOutput.value) return;
+        const blob = new Blob([rtfOutput.value], { type: "application/rtf" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "converted.rtf";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        statusMessage.textContent = "Downloaded converted.rtf";
+      });
+
+      // Initialize with sample
+      htmlInput.value = SAMPLE_HTML;
+      updateGutter(htmlInput, htmlGutter, htmlStats);
+      runConversion();
+    })();
+  </script>
+</body>
+</html>
